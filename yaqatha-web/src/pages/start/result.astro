@@ -5,7 +5,7 @@ import ErrorState from '../../components/ErrorState.astro';
 import BackBtn from '../../components/BackBtn.astro';
 import { getPath, recommend } from '../../lib/data';
 import { durationLabel } from '../../lib/labels';
-import { getMyProgress } from '../../lib/user';
+import { getMyPathStates, getMyProgress } from '../../lib/user';
 import LevelPill from '../../components/LevelPill.astro';
 import { load } from '../../lib/page';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,12 +13,17 @@ const chosen = [...Astro.url.searchParams.values()].filter((v) => UUID.test(v)).
 if (!chosen.length) return Astro.redirect('/start');
 const skip = Math.max(0, Math.min(5, Number(Astro.url.searchParams.get('alt') ?? 0) || 0));
 const r = await load(Astro.response, async () => {
-  const [rec, me] = await Promise.all([recommend(chosen), Astro.locals.session ? getMyProgress(Astro.locals.session.token) : Promise.resolve(null)]);
+  const s = Astro.locals.session;
+  const [rec, me, mine] = await Promise.all([recommend(chosen), s ? getMyProgress(s.token) : Promise.resolve(null), s ? getMyPathStates(s.token).catch(() => null) : Promise.resolve(null)]);
+  // لا نقترح مسارًا أنهاه
+  const before = rec.content?.paths.length ?? 0;
+  if (rec.content && mine) rec.content.paths = rec.content.paths.filter((p) => mine.get(p.path_id)?.state !== 'done');
+  const allDone = before > 0 && !rec.content?.paths.length;
   // من لم يكمل مسارًا بعد: التمهيدي أولًا (ترتيب ثابت لما عداه)
   if (rec.content && !(me && me.paths_done > 0)) rec.content.paths = [...rec.content.paths].sort((a, b) => (a.level === 'intro' ? 0 : 1) - (b.level === 'intro' ? 0 : 1));
   const pick = rec.content?.paths[skip] ?? rec.content?.paths[0] ?? null;
   const full = pick ? await getPath(pick.slug) : null;
-  return { ...rec, pick, steps: full && 'steps' in full ? full.steps : [] };
+  return { ...rec, pick, allDone, steps: full && 'steps' in full ? full.steps : [] };
 });
 const others = r?.content?.paths.length ?? 0;
 const altHref = (() => { const u = new URL(Astro.url); u.searchParams.set('alt', String((skip + 1) % Math.max(1, others))); return u.pathname + u.search; })();
@@ -60,10 +65,10 @@ const altHref = (() => { const u = new URL(Astro.url); u.searchParams.set('alt',
           <h1 class="q-title">{r.top ? r.top.title : 'نجهّز لك البداية'}</h1>
           {r.top && r.content && r.content.materials.length > 0 ? (
             <>
-              <p class="lead-dim">لم نجهّز مسارًا لهذا بعد، وهذه مواد تساعدك الآن:</p>
+              <p class="lead-dim">{r.allDone ? 'أنهيت مسارات هذا الجانب كلها، بارك الله فيك. وهذه مواد تساعدك:' : 'لم نجهّز مسارًا لهذا بعد، وهذه مواد تساعدك الآن:'}</p>
               <ul class="list">{r.content.materials.map((m) => <li><a class="row-link card-link" href={`/library/${m.slug}`}><span class="grow"><span class="t">{m.title}</span></span></a></li>)}</ul>
             </>
-          ) : <p class="lead-dim">نجهّز المحتوى لهذا الجانب بعناية. حتى ذلك الحين تصفّح المسارات، أو اطلب أن يتابع معك أحد من الفريق.</p>}
+          ) : r.allDone ? <p class="lead-dim">أنهيت مسارات هذا الجانب كلها، بارك الله فيك. اختر جانبًا آخر، أو تصفّح المسارات.</p> : <p class="lead-dim">نجهّز المحتوى لهذا الجانب بعناية. حتى ذلك الحين تصفّح المسارات، أو اطلب أن يتابع معك أحد من الفريق.</p>}
           <a class="btn btn-primary btn-block" href="/discover">تصفّح المسارات</a>
           <a class="link-quiet center" href="/support">متابعة من الفريق</a>
           {r.others.length > 0 && (

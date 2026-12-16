@@ -21,10 +21,35 @@ function showFlash() {
   } catch { /* رسالة تالفة */ }
 }
 
+// المسارات التي أنهاها المستخدم: علامة «أنهيته» وخط على العنوان في كل رابط لها، وتنزل آخر قائمتها
+const DONE_KEY = 'yq-done-paths';
+function markDone(slugs: string[]) {
+  if (!slugs.length) return;
+  const set = new Set(slugs);
+  const moved = new Set<Element>();
+  document.querySelectorAll<HTMLAnchorElement>('main a[href^="/paths/"]').forEach((a) => {
+    const m = /^\/paths\/([^/?#]+)\/?$/.exec(a.getAttribute('href') ?? '');
+    if (!m || !set.has(decodeURIComponent(m[1])) || a.classList.contains('is-done')) return;
+    a.classList.add('is-done');
+    const badge = document.createElement('span');
+    badge.className = 'done-badge';
+    badge.textContent = '✓ أنهيته';
+    const title = a.querySelector('h3, .t, strong');
+    if (title) title.after(badge); else a.append(badge);
+    // في الشبكات والقوائم الأفقية: المنتهي آخر القائمة
+    const item = a.parentElement?.matches('li') ? a.parentElement : a;
+    const list = item.parentElement;
+    if (list && (list.matches('.grid, .hscroll, ul.list')) && !moved.has(item)) { moved.add(item); list.append(item); }
+  });
+}
+
 async function hydrateState() {
+  const signedIn = !!document.querySelector('[data-signed-in]');
   const pathForms = document.querySelectorAll<HTMLElement>('[data-path-state]');
   const matForms = document.querySelectorAll<HTMLFormElement>('[data-material-state]');
-  if (!pathForms.length && !matForms.length) return;
+  // علامات المنتهي فورًا من آخر حالة معروفة، ثم تُحدَّث من الخادم
+  if (signedIn) { try { markDone(JSON.parse(sessionStorage.getItem(DONE_KEY) ?? '[]')); } catch { /* لا شيء */ } }
+  if (!signedIn && !pathForms.length && !matForms.length) return;
   const q = new URLSearchParams();
   if (pathForms[0]) q.set('path', pathForms[0].dataset.pathState!);
   if (matForms[0]) q.set('material', matForms[0].dataset.materialState!);
@@ -32,11 +57,26 @@ async function hydrateState() {
     const r = await fetch('/api/state?' + q, { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) return;
     const s = await r.json();
+    if (Array.isArray(s.done)) {
+      try { sessionStorage.setItem(DONE_KEY, JSON.stringify(s.done)); } catch { /* لا شيء */ }
+      markDone(s.done);
+    }
     if (s.enrollmentId) {
       pathForms.forEach((f) => {
         const a = document.createElement('a');
-        a.className = 'btn btn-primary btn-block'; a.href = `/journey/paths/${s.enrollmentId}`; a.textContent = 'تابع مسارك';
-        f.replaceWith(a);
+        a.href = `/journey/paths/${s.enrollmentId}`;
+        if (s.pathDone) {
+          const box = document.createElement('div');
+          box.className = 'done-note';
+          const p = document.createElement('p');
+          p.textContent = '✓ أنهيت هذا المسار، تقبّل الله منك';
+          a.className = 'btn btn-ghost btn-block'; a.textContent = 'راجع مسارك';
+          box.append(p, a);
+          f.replaceWith(box);
+        } else {
+          a.className = 'btn btn-primary btn-block'; a.textContent = 'تابع مسارك';
+          f.replaceWith(a);
+        }
       });
     }
     if (s.saved) {

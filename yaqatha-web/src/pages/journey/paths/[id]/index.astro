@@ -7,7 +7,7 @@ import Road from '../../../../components/Road.astro';
 import PostButton from '../../../../components/PostButton.astro';
 import LevelPill from '../../../../components/LevelPill.astro';
 import Diyaa from '../../../../components/Diyaa.astro';
-import { getEnrollment, getEnrollmentSteps, getGoals, getLatestVersions, getPathEnding, getProgress, planMigration } from '../../../../lib/user';
+import { getEnrollment, getEnrollmentSteps, getGoals, getLatestVersions, getMyPathStates, getPathEnding, getProgress, planMigration } from '../../../../lib/user';
 import { rest } from '../../../../lib/api';
 import { durationLabel } from '../../../../lib/labels';
 import { load } from '../../../../lib/page';
@@ -29,7 +29,9 @@ const data = await load(Astro.response, async () => {
   const plan = hasUpdate && wantMigrate ? await planMigration(t, e.id) : null;
   const p = prog.get(e.id);
   const done = !!p && p.total_steps > 0 && p.completed_steps === p.total_steps;
-  const ending = done ? await getPathEnding(t, e.path_id) : null;
+  const [ending, mine] = done ? await Promise.all([getPathEnding(t, e.path_id), getMyPathStates(t).catch(() => null)]) : [null, null];
+  // «ماذا بعد؟» لا يقترح مسارًا أنهاه
+  if (ending && mine) ending.paths = ending.paths.filter((p) => mine.get(p.path_id)?.state !== 'done');
   return { e, steps, state, prog: p, newer, hasUpdate, plan, goals, linked, done, ending };
 });
 if (data && !data.e) return Astro.rewrite('/404');

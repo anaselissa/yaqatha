@@ -1009,3 +1009,11 @@ html.dy-lock { overflow: hidden; }
 .dy-meta { font-size: .85rem; color: #5A6A7E; }
 .dy-skip { border: 0; background: none; padding: .7rem .2rem; color: #5A6A7E; font: inherit; text-decoration: underline; cursor: pointer; }
 .dy-tour .btn-primary:focus-visible, .dy-skip:focus-visible { outline: 3px solid #10233A; outline-offset: 2px; }
+
+/* مسار أنهاه المستخدم: خط على العنوان وعلامة «أنهيته»، وأهدأ من غيره */
+a.is-done { opacity: .62; }
+a.is-done:hover, a.is-done:focus-visible { opacity: 1; }
+a.is-done :is(h3, .t, strong) { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--teal); }
+.done-badge { display: inline-block; width: fit-content; margin-top: .3rem; padding: .1rem .55rem; border-radius: 99px; background: color-mix(in srgb, var(--teal) 18%, transparent); color: var(--teal); font-size: .78rem; font-weight: 600; text-decoration: none; }
+.done-note { display: grid; gap: .5rem; }
+.done-note p { margin: 0; text-align: center; color: var(--teal); font-weight: 600; }

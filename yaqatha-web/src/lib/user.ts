@@ -44,6 +44,21 @@ export async function getProgress(t: string, ids: string[]): Promise<Map<string,
   return new Map(rows.map((r) => [r.enrollment_id, r]));
 }
 
+/** حالة مساراتي: «done» لما أنهاه (كل خطواته مكتملة)، و«active» لما يسير فيه الآن. المفتاح path_id. */
+export type PathState = 'done' | 'active';
+export async function getMyPathStates(t: string): Promise<Map<string, { state: PathState; slug: string | null; enrollmentId: string }>> {
+  const { rows } = await rest<{ id: string; path_id: string; status: string; paths: { slug: string } | null }>('enrollments', { select: 'id,path_id,status,paths(slug)', limit: 300 }, { token: t });
+  const prog = await getProgress(t, rows.map((r) => r.id));
+  const out = new Map<string, { state: PathState; slug: string | null; enrollmentId: string }>();
+  for (const r of rows) {
+    const p = prog.get(r.id);
+    const done = !!p && p.total_steps > 0 && p.completed_steps === p.total_steps;
+    if (done) out.set(r.path_id, { state: 'done', slug: r.paths?.slug ?? null, enrollmentId: r.id });
+    else if (r.status === 'active' && !out.has(r.path_id)) out.set(r.path_id, { state: 'active', slug: r.paths?.slug ?? null, enrollmentId: r.id });
+  }
+  return out;
+}
+
 export async function getStepTitles(t: string, ids: string[]): Promise<Map<string, { id: string; title: string; position: number }>> {
   const list = ids.filter(Boolean);
   if (!list.length) return new Map();
