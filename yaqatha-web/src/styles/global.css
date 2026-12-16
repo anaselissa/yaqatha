@@ -964,3 +964,48 @@ a.plain { color: inherit; text-decoration: none; }
 .preview-bar { display: flex; align-items: center; gap: .6rem; padding: .7rem .9rem; margin-bottom: .6rem; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--gold); color: var(--gold-text); font-size: .92rem; }
 .preview-bar span { flex: 1; color: var(--text); line-height: 1.6; }
 .preview-bar a { color: var(--gold-text); white-space: nowrap; }
+
+/* ---------- ضياء: الرفيق ---------- */
+[data-dy='off'] .dy, [data-dy='off'] .dy-tip { display: none !important; }
+[data-dy='off'] .dy-alt { display: revert; }
+html:not([data-dy='off']) .dy-alt { display: none; }
+.dy { display: inline-block; width: var(--dy-size, 72px); flex: none; line-height: 0; }
+.dy-svg { width: 100%; height: auto; overflow: visible; }
+.dy-sh { fill: rgba(0, 0, 0, .28); }
+.dy .fl { animation: dy-fl 3.2s ease-in-out infinite; transform-box: fill-box; }
+@keyframes dy-fl { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.dy-hero { display: block; margin: 0 auto .4rem; }
+.dy-tip:not([hidden]) { display: flex; align-items: flex-end; gap: .3rem; margin: 1.4rem 0 .6rem; }
+.dy-bub { position: relative; flex: 1; background: #FBF5EA; color: #10233A; border-radius: 20px; padding: .85rem 1rem; line-height: 1.7; margin-bottom: 1.6rem; box-shadow: 0 8px 22px rgba(0, 0, 0, .22); }
+/* ذيل الفقاعة نحو ضياء */
+.dy-bub::after { content: ''; position: absolute; inset-inline-end: -10px; bottom: 18px; border: 10px solid transparent; border-inline-end: 0; border-inline-start-color: #FBF5EA; }
+.dy-tip .dy-bub { display: flex; align-items: flex-start; gap: .4rem; }
+.dy-tip .dy-bub p { margin: 0; flex: 1; font-size: .95rem; }
+.dy-x { flex: none; width: 2.75rem; height: 2.75rem; margin: -.7rem -.4rem -.7rem -.7rem; border: 0; background: none; color: #4A5A6E; font-size: .95rem; cursor: pointer; border-radius: 50%; }
+.dy-x:focus-visible { outline: 2px solid var(--gold); }
+.switch { flex: none; position: relative; width: 3.1rem; height: 1.8rem; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--track); cursor: pointer; padding: 0; }
+.switch::after { content: ''; position: absolute; top: 50%; inset-inline-start: .2rem; width: 1.3rem; height: 1.3rem; margin-top: -.65rem; border-radius: 50%; background: var(--dim); transition: inset-inline-start .2s; }
+.switch[aria-checked='true'] { background: var(--gold); border-color: var(--gold); }
+.switch[aria-checked='true']::after { inset-inline-start: 1.6rem; background: #10233A; }
+.switch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* العرض الحيّ */
+.dy-bubble::after { content: ''; position: absolute; inset-inline-end: -10px; bottom: 18px; border: 10px solid transparent; border-inline-end: 0; border-inline-start-color: #FBF5EA; }
+html.dy-lock { overflow: hidden; }
+.dy-tour { position: fixed; inset: 0; z-index: 200; }
+.dy-welcome { position: absolute; inset: 0; background: rgba(5, 12, 24, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 1.5rem max(1.5rem, calc(50vw - 11rem)); text-align: center; color: #F7F1E4; }
+.dy-welcome h2 { margin: .4rem 0 0; font-size: 1.6rem; color: #F7F1E4; }
+.dy-welcome p { margin: 0 0 1rem; color: #D7DEE8; }
+.dy-welcome .link-quiet { color: #D7DEE8; min-height: 2.75rem; }
+.dy-big { --dy-size: 150px; }
+.dy-hole { position: fixed; box-shadow: 0 0 0 200vmax rgba(5, 12, 24, .74); border: 3px solid var(--gold); pointer-events: none; transition: top .45s ease, left .45s ease, width .45s ease, height .45s ease; }
+.dy-stage { position: fixed; inset-inline: 1rem; display: flex; align-items: flex-end; gap: .3rem; max-width: 30rem; margin-inline: auto; transition: top .45s ease; }
+.dy-mini { --dy-size: 84px; }
+.dy-hop { animation: dy-hop .5s ease; }
+@keyframes dy-hop { 0% { transform: translateY(14px) scale(.9); opacity: .3; } 60% { transform: translateY(-6px); opacity: 1; } 100% { transform: none; } }
+.dy-bubble { position: relative; flex: 1; margin-bottom: 1.6rem; background: #FBF5EA; color: #10233A; border-radius: 20px; padding: 1rem 1.1rem .8rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.dy-bubble p { margin: 0 0 .7rem; line-height: 1.75; }
+.dy-foot { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.dy-meta { font-size: .85rem; color: #5A6A7E; }
+.dy-skip { border: 0; background: none; padding: .7rem .2rem; color: #5A6A7E; font: inherit; text-decoration: underline; cursor: pointer; }
+.dy-tour .btn-primary:focus-visible, .dy-skip:focus-visible { outline: 3px solid #10233A; outline-offset: 2px; }

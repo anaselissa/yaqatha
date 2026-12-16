@@ -58,7 +58,7 @@ const habitsDone = habits.filter((h) => h.today === true);
       </svg>
       <h1 class="hero-title">من الغفلة… إلى اليقظة</h1>
       <p class="hero-lead">مسارات عملية بخطوات يومية قصيرة وواضحة، ومصادر موثوقة.</p>
-      <a class="btn btn-primary btn-block" href="/start">ابدأ رحلتك</a>
+      <a class="btn btn-primary btn-block" href="/start" data-tour="start">ابدأ رحلتك</a>
       <p class="lead-dim center">دقيقة واحدة، ونقترح عليك من أين تبدأ</p>
       {starters.length > 0 && (
         <section aria-labelledby="st-h" class="starters">
@@ -97,13 +97,13 @@ const habitsDone = habits.filter((h) => h.today === true);
               <div class="arc-labels"><span>الخطوة {main.next!.position} من {main.p!.total_steps}</span><span>بقي {main.p!.total_steps - main.p!.completed_steps === 1 ? 'خطوة واحدة' : main.p!.total_steps - main.p!.completed_steps === 2 ? 'خطوتان' : `${main.p!.total_steps - main.p!.completed_steps} خطوات`}</span></div>
             </div>
           )}
-          <a class="btn btn-primary btn-block" href={`/journey/paths/${main.e.id}/steps/${main.next!.id}`}>{main.p!.completed_steps === 0 ? 'ابدأ الخطوة' : 'كمّل الخطوة'}</a>
+          <a class="btn btn-primary btn-block" href={`/journey/paths/${main.e.id}/steps/${main.next!.id}`} data-tour="start" data-tour-text="هذه خطوتك اليوم. افتحها وطبّقها، ثم اضغط «أنهيت، التالي».">{main.p!.completed_steps === 0 ? 'ابدأ الخطوة' : 'كمّل الخطوة'}</a>
         </section>
       ) : (
         <section class="card card-lg center" aria-labelledby="empty-h">
           <h2 id="empty-h">{habits.length ? 'لا خطوات تنتظرك اليوم' : 'طريقك لم يبدأ بعد'}</h2>
           <p class="sub">{habits.length ? 'ابدأ مسارًا جديدًا متى شئت.' : 'دقيقة واحدة، ونقترح عليك أول خطوة.'}</p>
-          <a class="btn btn-primary btn-block" href="/start">من أين أبدأ؟</a>
+          <a class="btn btn-primary btn-block" href="/start" data-tour="start">من أين أبدأ؟</a>
           <a class="link-quiet" href="/discover">أو تصفّح المسارات</a>
         </section>
       )}

@@ -1,0 +1,7 @@
+---
+// «ضياء»: الرفيق. يُخفى كله إذا أطفأه المستخدم من الإعدادات (html[data-dy=off]).
+import { DIYAA, type DiyaaMood } from '../lib/diyaa';
+interface Props { mood: DiyaaMood; size?: number; class?: string }
+const { mood, size = 72, class: cls = '' } = Astro.props;
+---
+<span class={`dy ${cls}`} style={`--dy-size:${size}px`} set:html={DIYAA[mood]} />

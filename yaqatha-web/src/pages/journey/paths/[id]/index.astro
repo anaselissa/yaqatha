@@ -6,6 +6,7 @@ import BackBtn from '../../../../components/BackBtn.astro';
 import Road from '../../../../components/Road.astro';
 import PostButton from '../../../../components/PostButton.astro';
 import LevelPill from '../../../../components/LevelPill.astro';
+import Diyaa from '../../../../components/Diyaa.astro';
 import { getEnrollment, getEnrollmentSteps, getGoals, getLatestVersions, getPathEnding, getProgress, planMigration } from '../../../../lib/user';
 import { rest } from '../../../../lib/api';
 import { durationLabel } from '../../../../lib/labels';
@@ -52,7 +53,8 @@ const nextPath = d?.ending?.paths.find((p) => p.kind !== 'next_level');
   {!d || !e ? <ErrorState /> : d.done && active ? (
     <div class="app-col screen">
       <div class="done-hero">
-        <svg class="hero-sun small" viewBox="0 0 350 160" aria-hidden="true">
+        <Diyaa mood="celebrate" size={150} class="dy-hero" />
+        <svg class="hero-sun small dy-alt" viewBox="0 0 350 160" aria-hidden="true">
           <circle cx="175" cy="96" r="44" fill="var(--gold)"></circle>
           <g stroke="var(--gold)" stroke-width="3" stroke-linecap="round"><path d="M175 30v-18M128 52l-13-13M222 52l13-13M108 92H86M242 92h22"></path></g>
           <path d="M0 110 C80 96 130 124 175 114 S280 92 350 108 V160 H0z" fill="var(--hill-1)"></path>

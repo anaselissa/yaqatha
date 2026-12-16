@@ -1,0 +1,14 @@
+---
+// ضياء يتكلم داخل الشاشة: واقفًا، وكلامه في فقاعة بجانبه (لا بطاقة إشعار). مخفية افتراضيًا،
+// ويُظهرها diyaa.ts مرة واحدة لكل جهاز، وتُغلق بـ✕ ولا تعود. تُستعمل فقط حيث يحتاج المستخدم توضيحًا فعلًا.
+import Diyaa from './Diyaa.astro';
+interface Props { id: 'step' }
+const { id } = Astro.props;
+---
+<aside class="dy-tip" data-dy-tip={id} aria-label="ضياء" hidden>
+  <div class="dy-bub">
+    <p><slot /></p>
+    <button type="button" class="dy-x" data-dy-close aria-label="إغلاق كلام ضياء">✕</button>
+  </div>
+  <Diyaa mood="explain" size={84} />
+</aside>
