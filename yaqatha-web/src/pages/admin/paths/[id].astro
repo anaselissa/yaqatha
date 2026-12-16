@@ -7,6 +7,7 @@ import { EXAM_MAX, EXAM_MIN, PATH_STATUS, VERSION_STATUS, getPathEditor, listAdm
 import { CHANGE_TYPE, MATERIAL_TYPE, PATH_LEVEL, STEP_TYPE, durationLabel, formatDate, stepsLabel } from '../../../lib/labels';
 import LevelPill from '../../../components/LevelPill.astro';
 import { load } from '../../../lib/page';
+import { rest } from '../../../lib/api';
 
 const s = Astro.locals.session!;
 const id = Astro.params.id ?? '';
@@ -25,6 +26,10 @@ const LEVEL_DESC: Record<string, string> = { intro: 'التزام خفيف، م�
 const examN = ed?.examQs.length ?? 0;
 const examReady = examN >= EXAM_MIN && examN <= EXAM_MAX;
 const matTitle = new Map((mats ?? []).map((m) => [m.id, m.title]));
+// بيانات المسار من «رفع محتوى» تنتظر نشر هذه المسودة (الهجرة 20؛ قبلها لا جدول فلا شيء)
+const pending = isDraft && ed?.published && work
+  ? await rest<{ data: { suggested_goals?: { title: string }[]; next_paths?: { slug: string }[]; needs?: string[] } }>('path_version_pending', { select: 'data', version_id: `eq.${work.id}` }, { token: s.token }).then((r) => r.rows[0]?.data ?? null).catch(() => null)
+  : null;
 const unpublishedMats = (ed?.steps ?? []).flatMap((st) => st.step_materials).filter((x) => x.materials && x.materials.status !== 'published').length;
 ---
 <Admin title={work?.title ?? 'مسار'}>
@@ -38,6 +43,7 @@ const unpublishedMats = (ed?.steps ?? []).flatMap((st) => st.step_materials).fil
           {ed.published && ed.path.status === 'published' && <a class="btn btn-ghost btn-sm" href={`/paths/${ed.path.slug}`} target="_blank" rel="noopener">عرض في الموقع</a>}
         </p>
         {isDraft && ed.published && <div class="notice">تعدّل على <strong>الإصدار {work!.version_no} (مسودة)</strong>. المنشور الآن هو الإصدار {ed.published.version_no} ويبقى كما هو حتى تنشر. من بدأ المسار سيُعرض عليه الانتقال للجديد دون أن يخسر تقدمه.</div>}
+        {pending && <div class="notice">من الملف المرفوع، تُطبَّق عند نشر هذا الإصدار: {pending.suggested_goals?.length ?? 0} أهداف مقترحة، و{pending.next_paths?.length ?? 0} مسارات «بعده»، والاحتياجات والمجال. ما تراه أدناه في «الأهداف» و«بعده» هو الحالي المنشور، وأي تعديل عليه الآن يُستبدل بما في الملف عند النشر.</div>}
         {isDraft && !ed.published && <div class="notice"><strong>المسار لم يُنشر بعد.</strong> أضف الخطوات، ثم انشره من أسفل الصفحة.</div>}
         {work?.status === 'published' && (
           <div class="notice">

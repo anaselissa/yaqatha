@@ -9,7 +9,7 @@ import { clearSession } from '../../lib/auth';
 const s = Astro.locals.session!;
 if (!['manager', 'editor'].includes(Astro.locals.staffRole ?? '')) return Astro.rewrite('/404');
 
-interface Report { dry_run: boolean; path: { id: string; slug: string; title: string; level: string; steps: number } | null;
+interface Report { dry_run: boolean; path: { id: string; slug: string; title: string; level: string; steps: number; mode?: 'new' | 'new_version' | 'replace_draft'; version_no?: number } | null;
   materials_new: number; materials_updated: number; materials_skipped: number; questions: number; exam_questions: number; warnings: string[] }
 interface Item { name: string; text: string; ok: boolean; report?: Report; error?: string }
 
@@ -18,16 +18,17 @@ let stage: 'pick' | 'check' | 'done' = 'pick';
 let items: Item[] = [];
 let formError: string | null = null;
 
-async function run(name: string, text: string, dry: boolean): Promise<Item> {
+async function run(name: string, text: string, dry: boolean, updatePublished = false): Promise<Item> {
   let json: unknown;
   try { json = JSON.parse(text); } catch { return { name, text, ok: false, error: 'الملف ليس JSON صالحًا (تأكد أنه نُسخ كاملًا)' }; }
   try {
-    const report = await rpc<Report>('import_content', { p: json, p_dry_run: dry }, s.token);
+    // الوسيط الثالث من الهجرة 20: يُرسل فقط عند اختياره
+    const report = await rpc<Report>('import_content', { p: json, p_dry_run: dry, ...(updatePublished ? { p_update_published: true } : {}) }, s.token);
     return { name, text, ok: true, report };
   } catch (e) {
     if (e instanceof UnauthorizedError) throw e;
     const msg = e instanceof DataError ? e.message : 'تعذّر الفحص';
-    return { name, text, ok: false, error: /function public\.import_content|Could not find the function/.test(msg) ? 'الرفع يحتاج تطبيق الهجرة 17 على قاعدة البيانات أولًا' : msg };
+    return { name, text, ok: false, error: /function public\.import_content|Could not find the function/.test(msg) ? (updatePublished ? 'تحديث المواد المنشورة يحتاج تطبيق الهجرة 20 على قاعدة البيانات أولًا' : 'الرفع يحتاج تطبيق الهجرة 17 على قاعدة البيانات أولًا') : msg };
   }
 }
 
@@ -48,7 +49,8 @@ if (Astro.request.method === 'POST') {
       }
     } else if (op === 'apply') {
       const names = form.getAll('name').map(String), texts = form.getAll('text').map(String);
-      for (let i = 0; i < texts.length && i < MAX_FILES; i++) items.push(await run(names[i] ?? `ملف ${i + 1}`, texts[i], false));
+      const upd = form.get('update_published') === '1';
+      for (let i = 0; i < texts.length && i < MAX_FILES; i++) items.push(await run(names[i] ?? `ملف ${i + 1}`, texts[i], false, upd));
       stage = 'done';
     }
   } catch (e) {
@@ -62,6 +64,9 @@ const sum = (k: 'materials_new' | 'materials_updated' | 'questions' | 'exam_ques
 const totals = { paths: okItems.filter((i) => i.report?.path).length, mats: sum('materials_new') + sum('materials_updated'), qs: sum('questions'), ex: sum('exam_questions') };
 const fileWord = (n: number) => (n === 1 ? 'ملفًا واحدًا' : n === 2 ? 'ملفين' : n <= 10 ? `${n} ملفات` : `${n} ملفًا`);
 const fileWordDone = (n: number) => (n === 1 ? 'رُفع ملف واحد' : n === 2 ? 'رُفع ملفان' : n <= 10 ? `رُفعت ${n} ملفات` : `رُفع ${n} ملفًا`);
+const modeLine = (r: Report) => r.path?.mode === 'new_version' ? `موجود، رح يصير إصدار جديد مسودة (الإصدار ${r.path.version_no})`
+  : r.path?.mode === 'replace_draft' ? `موجود وله مسودة، رح يُستبدل محتواها (الإصدار ${r.path.version_no})` : null;
+const anySkipped = okItems.some((i) => (i.report?.materials_skipped ?? 0) > 0);
 const counts = (r: Report) => [r.path ? `${r.path.steps} خطوات + الامتحان` : null, `${r.materials_new + r.materials_updated} مواد`, r.exam_questions ? `${r.exam_questions} أسئلة امتحان` : null].filter(Boolean).join(' · ');
 ---
 <Admin title="رفع محتوى">
@@ -102,6 +107,7 @@ const counts = (r: Report) => [r.path ? `${r.path.steps} خطوات + الامت
               {it.ok && it.report && <>
                 <span class="t">{it.report.path ? it.report.path.title : 'مواد للمكتبة'}{it.report.path && <LevelPill level={it.report.path.level} />}</span>
                 <span class="c">{counts(it.report)}</span>
+                {modeLine(it.report) && <span class="imp-mode">{modeLine(it.report)}. المنشور لا يتغيّر حتى تنشر الجديد</span>}
               </>}
               <span class="st">{!it.ok ? 'لن يُرفع' : it.report!.warnings.length ? (it.report!.warnings.length === 1 ? 'جاهز، مع ملاحظة' : `جاهز، مع ${it.report!.warnings.length} ملاحظات`) : 'جاهز'}</span>
               {!it.ok && <ul><li>{it.error}</li></ul>}
@@ -113,6 +119,12 @@ const counts = (r: Report) => [r.path ? `${r.path.steps} خطوات + الامت
         <form method="post" class="stack sp-0_6">
           <input type="hidden" name="op" value="apply" />
           {okItems.map((it) => <><input type="hidden" name="name" value={it.name} /><textarea name="text" hidden>{it.text}</textarea></>)}
+          {anySkipped && (
+            <label class="check-row imp-upd">
+              <input type="checkbox" name="update_published" value="1" />
+              <span><strong>حدّث المواد المنشورة أيضًا</strong><span class="faint">المواد بلا إصدارات، فيظهر التعديل فورًا لمن يقرأها، كالتعديل من اللوحة. أسئلتها تُعدَّل بالترتيب فتبقى إجابات المستخدمين.</span></span>
+            </label>
+          )}
           {okItems.length > 0 && <button class="btn btn-primary btn-block" type="submit">ارفع {fileWord(okItems.length)} كمسودات</button>}
           <a class="btn btn-ghost btn-block" href="/admin/import">رجوع</a>
         </form>
@@ -127,7 +139,7 @@ const counts = (r: Report) => [r.path ? `${r.path.steps} خطوات + الامت
           {items.map((it) => it.ok && it.report ? (
             <li><a class="imp-done" href={it.report.path ? `/admin/paths/${it.report.path.id}` : '/admin/materials?status=draft'}>
               <span><span class="t">{it.report.path?.title ?? 'مواد للمكتبة'}</span>
-                <span class="c">مسودة · {it.report.materials_new + it.report.materials_updated} مواد{it.report.materials_updated ? ` (${it.report.materials_updated} حُدّثت)` : ''}</span></span>
+                <span class="c">{it.report.path?.mode === 'new_version' || it.report.path?.mode === 'replace_draft' ? `إصدار ${it.report.path.version_no} مسودة` : 'مسودة'} · {it.report.materials_new + it.report.materials_updated} مواد{it.report.materials_updated ? ` (${it.report.materials_updated} حُدّثت)` : ''}{it.report.materials_skipped ? ` · ${it.report.materials_skipped} منشورة لم تُحدَّث` : ''}</span></span>
               <span class="gold">راجع</span></a></li>
           ) : <li class="imp-file is-bad"><span class="nm" dir="ltr">{it.name}</span><span class="st">لم يُرفع</span><ul><li>{it.error}</li></ul></li>)}
         </ul>

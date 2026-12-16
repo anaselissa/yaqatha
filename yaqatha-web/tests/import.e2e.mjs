@@ -75,6 +75,35 @@ test('الرفع: مسودات، والامتحان آخر خطوة، والمس
   assert.match(await ed.locator('main').innerText(), /5 أسئلة · جاهز للنشر/);
 });
 
+test('تحديث مسار منشور: إصدار جديد مسودة، والمنشور لا يُمسّ، والمواد المنشورة بخيار صريح', async () => {
+  // ننشر المسار المرفوع ومواده (الإصدار 1)
+  sql(`insert into material_domains (material_id, domain_id) select m.id, d.id from materials m, domains d where m.slug like 'imp-${run}-%' and d.slug='worship' on conflict do nothing;
+       update materials set source_title='مصدر', status='published' where slug like 'imp-${run}-%';
+       update path_versions v set status='published', published_at=now() from paths p where p.id=v.path_id and p.slug='imp-${run}';
+       update paths set status='published' where slug='imp-${run}';`);
+  const v2 = { ...good, path: { ...good.path, title: `مسار مرفوع ${run} (معدّل)`, changelog: 'خطوة جديدة',
+    steps: [...good.path.steps, { type: 'reflection', title: 'تأمّل' }], suggested_goals: [{ title: 'هدف من الملف' }] },
+    materials: [{ ...good.materials[0], title: 'لماذا (معدّل)' }] };
+  await ed.goto(`${BASE}/admin/import`);
+  await ed.locator('input[type=file]').setInputFiles([file('01-v2.json', v2)]);
+  await submit(ed.getByRole('button', { name: 'افحص الملفات' }));
+  const t = await ed.locator('main').innerText();
+  assert.match(t, /موجود، رح يصير إصدار جديد مسودة \(الإصدار 2\)/);
+  assert.match(t, /منشورة: لم تُحدَّث/);
+  assert.equal(sql(`select count(*) from path_versions v join paths p on p.id=v.path_id where p.slug='imp-${run}'`), '1', 'الفحص لا يكتب');
+  // نختار تحديث المواد المنشورة
+  await ed.getByLabel(/حدّث المواد المنشورة أيضًا/).check();
+  await submit(ed.getByRole('button', { name: /كمسودات/ }));
+  assert.match(await ed.locator('main').innerText(), /إصدار 2 مسودة/);
+  assert.equal(sql(`select string_agg(v.status::text || ':' || v.title, ' | ' order by v.version_no) from path_versions v join paths p on p.id=v.path_id where p.slug='imp-${run}'`),
+    `published:مسار مرفوع ${run} | draft:مسار مرفوع ${run} (معدّل)`);
+  assert.equal(sql(`select title from materials where slug='imp-${run}-a'`), 'لماذا (معدّل)');
+  assert.equal(sql(`select count(*) from path_suggested_goals g join paths p on p.id=g.path_id where p.slug='imp-${run}'`), '0', 'الأهداف تنتظر النشر');
+  // صفحة المسار في اللوحة تذكر ما ينتظر النشر
+  await submit(ed.getByRole('link', { name: /راجع/ }).first());
+  assert.match(await ed.locator('main').innerText(), /تُطبَّق عند نشر هذا الإصدار: 1 أهداف مقترحة/);
+});
+
 test('غير الفريق لا يصل لصفحة الرفع', async () => {
   const c = await browser.newContext();
   await c.addCookies([{ name: 'mock_user', value: `imp-user-${run}@y.test`, domain: 'localhost', path: '/' }]);

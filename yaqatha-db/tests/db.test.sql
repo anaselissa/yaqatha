@@ -735,7 +735,9 @@ select test.ok((select level = 'intro' from public.path_versions v join public.p
 select test.ok((select internal_note = 'تحقق من التخريج' from public.content_review cr join public.materials m on m.id = cr.entity_id where m.slug = 'imp-why'), 'review note kept for the reviewer');
 select test.ok((select count(*) from public.pending_path_links) = 1, 'unknown next path is kept pending');
 select public.import_content(:'imp'::jsonb, false) as res2 \gset
-select test.ok((:'res2'::jsonb ->> 'materials_updated')::int = 2 and :'res2'::jsonb -> 'path' = 'null'::jsonb, 're-import updates draft materials and leaves the existing path');
+select test.ok((:'res2'::jsonb ->> 'materials_updated')::int = 2 and :'res2'::jsonb -> 'path' ->> 'mode' = 'replace_draft'
+               and (select count(*) from public.path_versions v join public.paths p on p.id = v.path_id where p.slug = 'imp-fajr') = 1,
+               're-import updates draft materials and replaces the unpublished draft (الهجرة 20)');
 select test.throws($$select public.import_content('{"format":"yaqatha-content/1","path":{"slug":"imp-bad","title":"x","level":"intro","steps":[{"type":"read","title":"a","materials":["nope"]}],"exam_questions":[{"prompt":"1","options":["a","b"],"correct_index":0},{"prompt":"2","options":["a","b"],"correct_index":0},{"prompt":"3","options":["a","b"],"correct_index":0},{"prompt":"4","options":["a","b"],"correct_index":0},{"prompt":"5","options":["a","b"],"correct_index":0}]},"materials":[{"slug":"imp-orphan","title":"y","type":"article"}]}', false)$$,
   'a file with an error imports nothing', 'غير معرّفة');
 select test.ok((select count(*) from public.materials where slug = 'imp-orphan') = 0, 'all or nothing per file');
@@ -761,6 +763,75 @@ select test.ok((select count(*) from public.cheers) = 7, 'hidden cheer not shown
 select test.ok((select count(*) from public.daily_tips) = 1, 'tip visible');
 select test.ok(public.public_links() ->> 'whatsapp' = 'https://chat.whatsapp.com/x', 'links readable by visitors');
 select test.throws($$insert into public.cheers (text) values ('x')$$, 'visitors cannot write', 'permission denied');
+
+-- ---------- 28. «رفع محتوى» يحدّث مسارًا موجودًا (الهجرة 20) ----------
+-- ننشر imp-fajr (الإصدار 1) ونسجّل فيه مستخدمًا
+select test.as_super();
+insert into public.material_domains (material_id, domain_id) select m.id, d.id from public.materials m, public.domains d where m.slug like 'imp-%' and d.slug = 'worship' on conflict do nothing;
+update public.materials set source_title = 'مصدر', status = 'published' where slug like 'imp-%';
+select test.as_user(:'edt');
+select v.id as iv1, p.id as ip from public.path_versions v join public.paths p on p.id = v.path_id where p.slug = 'imp-fajr' \gset
+select public.publish_path_version(:'iv1');
+select test.ok((select count(*) from public.path_suggested_goals where path_id = :'ip') = 1, 'goals of a never-published path applied at import');
+select test.as_user(:'uc');
+select enrollment_id as ie from public.start_path(:'ip') \gset
+select test.as_user(:'edt');
+select (select step_key from public.steps where version_id = :'iv1' and title = 'اقرأ') as key_read,
+       (select step_key from public.steps where version_id = :'iv1' and type = 'exam') as key_exam \gset
+-- الملف المعدّل: خطوة معدّلة وأخرى جديدة، وأهداف و«ما بعد» جديدة، ومادة منشورة معدّلة
+select $j${
+  "format": "yaqatha-content/1",
+  "path": { "slug": "imp-fajr", "title": "الفجر المستورد (معدّل)", "level": "basic", "duration_days": 5, "changelog": "صياغة أوضح وخطوة جديدة",
+    "needs": ["prayer-consistency"], "domain": "worship",
+    "steps": [ { "type": "read", "title": "اقرأ", "materials": ["imp-why"] }, { "type": "reflection", "title": "تأمّل جديد" },
+               { "type": "exercise", "title": "طبّق", "materials": ["imp-how"] } ],
+    "exam_questions": [
+      {"prompt":"ج1","options":["أ","ب"],"correct_index":0},{"prompt":"ج2","options":["أ","ب"],"correct_index":1},
+      {"prompt":"ج3","options":["أ","ب"],"correct_index":0},{"prompt":"ج4","options":["أ","ب"],"correct_index":0},
+      {"prompt":"ج5","options":["أ","ب"],"correct_index":0},{"prompt":"ج6","options":["أ","ب"],"correct_index":1}],
+    "suggested_goals": [{"title":"هدف جديد 1"},{"title":"هدف جديد 2"}],
+    "next_paths": [] },
+  "materials": [ {"slug":"imp-why","title":"لماذا (معدّل)","type":"article","body":"نص جديد",
+                  "questions":[{"prompt":"ق معدّل","options":["x","y","z"],"correct_index":2}]} ]
+}$j$ as upd \gset
+select public.import_content(:'upd'::jsonb) as udry \gset
+select test.ok(:'udry'::jsonb -> 'path' ->> 'mode' = 'new_version' and (:'udry'::jsonb -> 'path' ->> 'version_no')::int = 2
+               and :'udry'::jsonb::text like '%صار له إصدار جديد مسودة%', 'check says: exists, a new draft version');
+select test.ok((select count(*) from public.path_versions where path_id = :'ip') = 1, 'check changes nothing');
+select test.ok((:'udry'::jsonb ->> 'materials_skipped')::int = 1 and :'udry'::jsonb::text like '%منشورة: لم تُحدَّث%', 'published material left with a clear note by default');
+select public.import_content(:'upd'::jsonb, false) as ures \gset
+select v.id as iv2 from public.path_versions v where v.path_id = :'ip' and v.status = 'draft' \gset
+select test.ok((select status = 'published' and title = 'الفجر المستورد' from public.path_versions where id = :'iv1'), 'published version untouched');
+select test.ok((select title = 'الفجر المستورد (معدّل)' and level = 'basic' and duration_days = 5 and changelog = 'صياغة أوضح وخطوة جديدة' from public.path_versions where id = :'iv2'), 'new draft carries the file version data');
+select test.ok((select string_agg(type::text, ',' order by position) from public.steps where version_id = :'iv2') = 'read,reflection,exercise,exam', 'new draft has the file steps and exam last');
+select test.ok((select count(*) from public.exam_questions q join public.steps s on s.id = q.step_id where s.version_id = :'iv2') = 6, 'new exam questions');
+select test.ok((select step_key from public.steps where version_id = :'iv2' and title = 'اقرأ') = :'key_read'
+               and (select step_key from public.steps where version_id = :'iv2' and type = 'exam') = :'key_exam', 'matching steps keep their stable key');
+select test.ok((select count(*) from public.path_suggested_goals where path_id = :'ip') = 1, 'goals of the published path wait for publish');
+select test.as_user(:'uc');
+select test.ok((select version_id from public.enrollments where id = :'ie') = :'iv1', 'enrolled user stays on the old version');
+select test.as_user(:'edt');
+select test.ok((select title = 'لماذا' from public.materials where slug = 'imp-why'), 'published material not updated without the option');
+-- رفع ثانٍ: يستبدل المسودة نفسها، وبخيار المواد المنشورة تُحدَّث المادة وتبقى إجابات المستخدمين
+select test.as_user(:'uc');
+insert into public.quiz_attempts (question_id, chosen_index) select mq.id, 0 from public.material_questions mq join public.materials m on m.id = mq.material_id where m.slug = 'imp-why' and mq.position = 1;
+select test.as_user(:'edt');
+select public.import_content(:'upd'::jsonb, false, true) as ures2 \gset
+select test.ok(:'ures2'::jsonb -> 'path' ->> 'mode' = 'replace_draft' and (select count(*) from public.path_versions where path_id = :'ip') = 2, 'second upload replaces the same draft');
+select test.ok((select title = 'لماذا (معدّل)' from public.materials where slug = 'imp-why') and (:'ures2'::jsonb ->> 'materials_updated')::int = 1, 'published material updated with the option');
+select test.as_super();
+select test.ok((select count(*) from public.quiz_attempts a join public.material_questions mq on mq.id = a.question_id join public.materials m on m.id = mq.material_id where m.slug = 'imp-why') = 1
+               and (select prompt = 'ق معدّل' from public.material_questions mq join public.materials m on m.id = mq.material_id where m.slug = 'imp-why'), 'question edited in place, answers kept');
+select test.as_user(:'edt');
+-- النشر يطبّق الأهداف و«ما بعد المسار»
+select public.publish_path_version(:'iv2');
+select test.ok((select string_agg(title, ',' order by position) from public.path_suggested_goals where path_id = :'ip') = 'هدف جديد 1,هدف جديد 2', 'goals applied on publish');
+select test.ok((select count(*) from public.path_next where path_id = :'ip') = 0 and (select count(*) from public.pending_path_links where path_id = :'ip') = 0, 'next paths applied on publish');
+select test.ok((select count(*) from public.path_version_pending) = 0, 'pending data cleared after publish');
+select test.ok((select status = 'retired' from public.path_versions where id = :'iv1'), 'old version retired as usual');
+select test.as_user(:'uc');
+select test.ok((select count(*) from public.path_version_pending) = 0 and not exists (select 1 from public.path_version_pending), 'users see no pending data');
+select test.throws($$select public.import_fill_version(gen_random_uuid(), null, '{}', 'x')$$, 'internal import helpers are not callable', 'permission denied');
 
 select 'ALL TESTS PASSED' as result;
 rollback;
