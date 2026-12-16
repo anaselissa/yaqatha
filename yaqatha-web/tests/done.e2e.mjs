@@ -17,14 +17,14 @@ before(async () => {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar' });
   await c.addCookies([{ name: 'mock_user', value: user, domain: 'localhost', path: '/' }]);
   p = await c.newPage();
-  await p.goto(`${BASE}/login?next=%2Fpaths`);
+  // مسار منشور بخطوات وبلا امتحان (حارس الامتحان يمنع إكماله من القاعدة مباشرة)
+  [slug, title] = sql(`select pc.slug || '|' || pc.title from paths_current pc
+    where exists (select 1 from steps s where s.version_id = pc.version_id)
+      and not exists (select 1 from steps s where s.version_id = pc.version_id and s.type = 'exam')
+    order by pc.slug limit 1`).split('|');
+  await p.goto(`${BASE}/login?next=%2Fpaths%2F${slug}`);
   await p.getByRole('button', { name: 'المتابعة عبر Google' }).click();
-  await p.waitForURL((u) => u.pathname === '/paths');
-  // يبدأ أول مسار في القائمة ثم يُكمل كل خطواته
-  const card = p.locator('a.path-card').first();
-  slug = (await card.getAttribute('href')).split('/')[2];
-  title = (await card.locator('h3').innerText()).trim();
-  await card.click();
+  await p.waitForURL((u) => u.pathname === `/paths/${slug}`);
   await Promise.all([p.waitForNavigation(), p.getByRole('button', { name: 'ابدأ هذا المسار' }).click()]);
   sql(`insert into enrollment_steps (enrollment_id, version_id, step_id, state)
        select e.id, e.version_id, s.id, 'completed' from enrollments e join auth.users u on u.id = e.user_id join steps s on s.version_id = e.version_id
