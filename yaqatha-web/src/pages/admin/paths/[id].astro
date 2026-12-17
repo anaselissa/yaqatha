@@ -4,7 +4,7 @@ import ErrorState from '../../../components/ErrorState.astro';
 import LinkPicker from '../../../components/admin/LinkPicker.astro';
 import { PUBLISH_STATUS, REVIEW_STATUS, taxonomyOptions } from '../../../lib/admin';
 import { EXAM_MAX, EXAM_MIN, PATH_STATUS, VERSION_STATUS, getPathEditor, listAdminPaths, materialOptions } from '../../../lib/admin-paths';
-import { CHANGE_TYPE, MATERIAL_TYPE, PATH_LEVEL, STEP_TYPE, durationLabel, formatDate, stepsLabel } from '../../../lib/labels';
+import { CHANGE_TYPE, MATERIAL_TYPE, PATH_LEVEL, STEP_TYPE, durationLabel, formatDate, isTaskStep, stepsLabel } from '../../../lib/labels';
 import LevelPill from '../../../components/LevelPill.astro';
 import { load } from '../../../lib/page';
 import { rest } from '../../../lib/api';
@@ -92,6 +92,16 @@ const unpublishedMats = (ed?.steps ?? []).flatMap((st) => st.step_materials).fil
                       <div class="field"><label for={`ti-${st.id}`}>العنوان</label><input id={`ti-${st.id}`} name="title" type="text" required maxlength="200" value={st.title} /></div>
                       <div class="field"><label for={`in-${st.id}`}>التعليمات</label><textarea class="minh-6" id={`in-${st.id}`} name="instructions" maxlength="10000">{st.instructions ?? ''}</textarea>
                         <span class="hint">ما المطلوب من المستخدم في هذه الخطوة. يدعم Markdown.</span></div>
+                      {st.type !== 'exam' && 'heavy' in st && (
+                        <fieldset class="dy-flags">
+                          <legend>ضياء في هذه الخطوة</legend>
+                          <input type="hidden" name="dy_flags" value="1" />
+                          <label class="check-row"><input type="checkbox" name="task" value="1" checked={isTaskStep(st)} />
+                            <span><strong>مهمة عملية</strong><span class="faint">قبل «التالي» يسأل: هل أتممت المهمة؟ (التمرين مهمة عملية تلقائيًا)</span></span></label>
+                          <label class="check-row"><input type="checkbox" name="heavy" value="1" checked={!!st.heavy} />
+                            <span><strong>خطوة ثقيلة</strong><span class="faint">يشجّعه أحيانًا بجملة قصيرة</span></span></label>
+                        </fieldset>
+                      )}
                       {st.type !== 'exam' && (isDraft || cur) && (
                         <div class="field"><label for={`m-${st.id}`}>المادة</label>
                           <select id={`m-${st.id}`} name="material_id">

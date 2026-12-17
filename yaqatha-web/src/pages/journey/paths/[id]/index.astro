@@ -9,7 +9,7 @@ import LevelPill from '../../../../components/LevelPill.astro';
 import Diyaa from '../../../../components/Diyaa.astro';
 import { getEnrollment, getEnrollmentSteps, getGoals, getLatestVersions, getMyPathStates, getPathEnding, getProgress, planMigration } from '../../../../lib/user';
 import { rest } from '../../../../lib/api';
-import { durationLabel } from '../../../../lib/labels';
+import { durationLabel, pathDates } from '../../../../lib/labels';
 import { load } from '../../../../lib/page';
 
 const id = Astro.params.id!;
@@ -46,6 +46,8 @@ const steps = d ? d.steps.map((s) => ({ id: s.id, position: s.position, title: s
 const resume = d?.prog?.resume_step_id ?? steps.find((s) => s.state !== 'completed')?.id ?? null;
 const total = d?.prog?.total_steps ?? steps.length, doneN = d?.prog?.completed_steps ?? 0;
 const pathTitle = e?.path_versions?.title ?? 'مسار';
+// تاريخ البدء والنهاية المتوقعة للمسار الذي مدته أكثر من يوم (بلا تأنيب إن تأخّر)
+const dates = e ? pathDates(e.started_at, e.path_versions?.duration_days) : null;
 // «استمر والعدّاد يكمل»: هدف يومي باسم أول هدف مقترح أو باسم المسار، مربوط بهذا المسار
 const habitTitle = d?.ending?.goals[0]?.title ?? pathTitle.replace(/^\[تجريبي\]\s*/, '');
 const nextLevel = d?.ending?.paths.find((p) => p.kind === 'next_level');
@@ -126,7 +128,13 @@ const nextPath = d?.ending?.paths.find((p) => p.kind !== 'next_level');
           <h1>{pathTitle}</h1>
         </div>
       </div>
-      <p class="pill pill-teal justify-self-start">{doneN} من {total} مكتملة{!active ? '، مؤرشف' : ''}</p>
+      <div class="path-dates">
+        <p class="row m-0">
+          <span class="pill pill-teal">{doneN} من {total} مكتملة{!active ? '، مؤرشف' : ''}</span>
+          {dates && active && !d?.done && <span class="pill pill-gold">{dates.over ? `اليوم ${dates.day}` : `اليوم ${dates.day} من ${dates.days}`}</span>}
+        </p>
+        {dates && active && !d?.done && <p class="faint fs-0_85 m-0">بدأت {dates.start} · {dates.over ? 'كانت النهاية المتوقعة' : 'تنتهي متوقّعًا'} {dates.end}</p>}
+      </div>
 
       {withdrawn && <p class="notice" role="alert"><strong>سُحب هذا الإصدار مؤقتًا للمراجعة.</strong> تقدمك محفوظ، وسيتاح المحتوى حين تنتهي المراجعة{d.hasUpdate ? '، أو انتقل إلى الإصدار المحدَّث أدناه' : ''}.</p>}
 

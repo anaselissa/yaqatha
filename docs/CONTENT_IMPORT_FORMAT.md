@@ -34,7 +34,8 @@
         "title": "لماذا الفجر؟",
         "instructions": "اقرأ المادة بتأنٍّ، ثم اكتب سببًا واحدًا يخصك (≤ 2000 حرف).",
         "materials": ["fajr-why"]
-      }
+      },
+      { "type": "exercise", "title": "اكتب خطة أسبوعك كاملة", "heavy": true, "materials": ["…"] }
     ],
     "exam_questions": [
       { "prompt": "…", "options": ["…", "…", "…"], "correct_index": 0, "explanation": "…", "material": "fajr-why" }
@@ -93,6 +94,15 @@
 **الاحتياجات (`needs`):** prayer-consistency, repentance, faith-and-certainty, quran-relationship, adhkar-and-worship, revive-sunnah, quit-sin-or-habit, control-desires, anger-control, improve-character, honor-parents, righteous-company, dealing-with-people, invest-time-and-youth, future-and-responsibilities, learn-religion-with-insight, understand-whats-happening, awareness-truth-vs-falsehood, start-dawah, serve-community-and-ummah
 
 **المجالات (`domain`، واحد فقط):** worship, self-discipline, character, family-relations, time-and-life, knowledge-awareness, dawah-service
+
+## ضياء في الخطوات (الهجرة 21)
+
+حقلان اختياريان لكل خطوة في `steps`:
+
+| الحقل | المعنى |
+|---|---|
+| `task` | مهمة عملية: قبل «أنهيت، التالي» يسأل ضياء «هل أتممت المهمة؟». **التمرين (`exercise`) مهمة عملية تلقائيًا**، فلا تكتبه له. اكتب `false` لتمرين قصير يُنجز في الجلسة نفسها، و`true` لخطوة من نوع آخر فيها عمل خارج الموقع |
+| `heavy` | `true` للخطوة الطويلة أو الصعبة، فيظهر ضياء أحيانًا بجملة تشجيع. خطوة أو اثنتان في المسار على الأكثر |
 
 ## قواعد الكتابة (تقنية)
 

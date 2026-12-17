@@ -104,6 +104,25 @@ test('تحديث مسار منشور: إصدار جديد مسودة، والم�
   assert.match(await ed.locator('main').innerText(), /تُطبَّق عند نشر هذا الإصدار: 1 أهداف مقترحة/);
 });
 
+test('المحرر: «مهمة عملية» (التمرين تلقائيًا) و«خطوة ثقيلة» تُحفظ', async () => {
+  const pid = sql(`select id from paths where slug='imp-${run}'`);
+  await ed.goto(`${BASE}/admin/paths/${pid}`);
+  const step = (title) => ed.locator('details.fold', { has: ed.locator('summary strong', { hasText: new RegExp(`^${title}$`) }) }).first();
+  const ex = step('طبّق');
+  await ex.evaluate((e) => { e.open = true; });
+  assert.equal(await ex.getByLabel(/مهمة عملية/).isChecked(), true, 'التمرين مهمة عملية تلقائيًا');
+  await ex.getByLabel(/مهمة عملية/).uncheck();
+  await ex.getByLabel(/خطوة ثقيلة/).check();
+  await submit(ex.getByRole('button', { name: 'حفظ الخطوة' }));
+  const v = `(select v.id from path_versions v join paths p on p.id=v.path_id where p.slug='imp-${run}' and v.status='draft')`;
+  assert.equal(sql(`select coalesce(task::text,'null') || ',' || heavy from steps where version_id=${v} and title='طبّق'`), 'false,true');
+  const rd = step('اقرأ');
+  await rd.evaluate((e) => { e.open = true; });
+  assert.equal(await rd.getByLabel(/مهمة عملية/).isChecked(), false);
+  await submit(rd.getByRole('button', { name: 'حفظ الخطوة' }));
+  assert.equal(sql(`select coalesce(task::text,'null') || ',' || heavy from steps where version_id=${v} and title='اقرأ'`), 'null,false', 'التلقائي يبقى null');
+});
+
 test('غير الفريق لا يصل لصفحة الرفع', async () => {
   const c = await browser.newContext();
   await c.addCookies([{ name: 'mock_user', value: `imp-user-${run}@y.test`, domain: 'localhost', path: '/' }]);

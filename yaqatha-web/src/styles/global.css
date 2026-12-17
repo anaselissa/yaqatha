@@ -1022,3 +1022,29 @@ a.is-done :is(h3, .t, strong) { text-decoration: line-through; text-decoration-t
 .imp-upd input { width: 1.25rem; height: 1.25rem; margin-top: .2rem; flex: none; accent-color: var(--gold); }
 .imp-upd > span { display: grid; gap: .2rem; }
 .imp-upd .faint { font-size: .85rem; line-height: 1.7; }
+
+/* خيارات ضياء في خطوة (اللوحة) */
+.dy-flags { border: 0; margin: 0; padding: .8rem .9rem; border-radius: 14px; background: var(--surface-2, rgba(255,255,255,.04)); display: grid; gap: .7rem; }
+.dy-flags legend { float: inline-start; width: 100%; padding: 0; margin-bottom: .2rem; font-weight: 700; }
+.dy-flags .check-row { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
+.dy-flags .check-row input { width: 1.25rem; height: 1.25rem; margin-top: .2rem; flex: none; accent-color: var(--gold); }
+.dy-flags .check-row > span { display: grid; gap: .1rem; }
+.dy-flags .faint { font-size: .85rem; }
+
+/* ضياء يتأكّد: «هل أتممت المهمة؟» */
+.dy-sheet-wrap { position: fixed; inset: 0; z-index: 210; background: rgba(5, 12, 24, .72); display: flex; align-items: flex-end; justify-content: center; }
+.dy-sheet { width: 100%; max-width: 34rem; padding: 1.4rem 1.25rem calc(1.6rem + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: var(--bg); border-top: 1px solid var(--line-strong); display: grid; gap: .75rem; animation: dy-up .3s ease; }
+@keyframes dy-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.dy-say { display: flex; align-items: flex-end; gap: .3rem; }
+.dy-say .dy-bub { margin-bottom: 1.4rem; }
+.dy-q { margin: 0; font-weight: 700; font-size: 1.05rem; }
+.dy-sub { margin: .15rem 0 0; font-size: .9rem; color: #3D4E63; }
+.dy-cheer { display: block; margin-top: .4rem; font-weight: 600; }
+.dy-cheer small { font-weight: 400; color: #5A6A7E; }
+
+/* تواريخ المسار */
+.pill-gold { background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold-text); }
+.path-dates { display: grid; gap: .35rem; justify-items: start; }
+.date-hint { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .6rem .8rem; border-radius: 12px; background: var(--surface); color: var(--body); font-size: .9rem; width: fit-content; }
+.date-hint svg { color: var(--gold); flex: none; }
+.date-hint b { color: var(--ink, inherit); }

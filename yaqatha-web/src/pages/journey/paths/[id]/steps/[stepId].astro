@@ -6,6 +6,7 @@ import BackBtn from '../../../../../components/BackBtn.astro';
 import MaterialContent from '../../../../../components/MaterialContent.astro';
 import ArcMove from '../../../../../components/ArcMove.astro';
 import DiyaaTip from '../../../../../components/DiyaaTip.astro';
+import { isTaskStep } from '../../../../../lib/labels';
 import ExamStep, { type ExamInfo, type ExamResult } from '../../../../../components/ExamStep.astro';
 import { getCheers, pickCheer } from '../../../../../lib/site';
 import { getEnrollment, getEnrollmentSteps, getMyProgress } from '../../../../../lib/user';
@@ -66,7 +67,10 @@ if (showDone && allDone) return Astro.redirect(`${pathHref}?finished=1`, 303);
 const state = data && step ? data.state(step.id) : 'not_started';
 const remainingLabel = remaining === 1 ? 'بقيت خطوة واحدة' : remaining === 2 ? 'بقيت خطوتان' : `بقيت ${remaining} خطوات`;
 const streak = data?.me?.streak_days ?? 0;
-const c = pickCheer(await getCheers(), doneCount - 1);
+const cheers = await getCheers();
+const c = pickCheer(cheers, doneCount - 1);
+// خطوة ثقيلة: جملة تشجيع من «عبارات التشجيع» (تختلف من خطوة لأخرى)
+const heavyCheer = cheers.length ? pickCheer(cheers, (step?.position ?? 0) + 3) : null;
 const prev = idx > 0 ? steps[idx - 1] : undefined;
 const isExam = step?.type === 'exam' && !showDone;
 const examMode = !isExam || !data ? 'intro'
@@ -119,6 +123,9 @@ const afterExam = nextOpen && nextOpen.id !== step?.id ? `${pathHref}/steps/${ne
         {data.mats.map((m) => <MaterialContent m={m} questions={m.questions} next={here} qa={qa} heading={data.mats.length > 1 || !!step.instructions} />)}
         {step.step_materials.some((sm) => !sm.materials) && <p class="unavailable">بعض مواد هذه الخطوة غير متاحة حاليًا.</p>}
         {active && state !== 'completed' && <DiyaaTip id="step">لما تخلص، اضغط «أنهيت، التالي» وأنا أسجّلها لك.</DiyaaTip>}
+        {active && state !== 'completed' && step.heavy && (
+          <DiyaaTip id="heavy" mood="cheer">هذه خطوة طويلة، فخذها على مهل، وأنت قدّها.{heavyCheer && <span class="dy-cheer">{heavyCheer.t}{heavyCheer.s && <small> {heavyCheer.s}</small>}</span>}</DiyaaTip>
+        )}
       </div>
 
       <div class="dock">
@@ -134,7 +141,7 @@ const afterExam = nextOpen && nextOpen.id !== step?.id ? `${pathHref}/steps/${ne
             </form>
           </>
         ) : (
-          <form method="post" action="/api/set-step">
+          <form method="post" action="/api/set-step" data-dy-confirm={isTaskStep(step) ? step.title : undefined}>
             <input type="hidden" name="enrollment_id" value={e.id} /><input type="hidden" name="step_id" value={step.id} />
             <input type="hidden" name="state" value="completed" /><input type="hidden" name="next" value={`${here}?done=1`} />
             <button class="btn btn-primary btn-block" type="submit">أنهيت، التالي</button>

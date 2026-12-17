@@ -15,6 +15,7 @@ export interface Enrollment {
 export interface Progress { enrollment_id: string; total_steps: number; completed_steps: number; resume_step_id: string | null }
 export interface MyStep {
   id: string; position: number; type: string; title: string; instructions: string | null;
+  task?: boolean | null; heavy?: boolean; // الهجرة 21
   step_materials: { position: number; materials: { id: string; slug: string; title: string; type: string; description: string | null } | null }[];
 }
 
@@ -68,10 +69,14 @@ export async function getStepTitles(t: string, ids: string[]): Promise<Map<strin
 
 export async function getEnrollmentSteps(t: string, e: Enrollment) {
   const [steps, states] = await Promise.all([
+    // task وheavy من الهجرة 21؛ قبلها نطلب بدونهما
     rest<MyStep>('steps', {
+      select: 'id,position,type,title,instructions,task,heavy,step_materials(position,materials(id,slug,title,type,description))',
+      version_id: `eq.${e.version_id}`, order: 'position',
+    }, { token: t }).catch(() => rest<MyStep>('steps', {
       select: 'id,position,type,title,instructions,step_materials(position,materials(id,slug,title,type,description))',
       version_id: `eq.${e.version_id}`, order: 'position',
-    }, { token: t }),
+    }, { token: t })),
     rest<{ step_id: string; state: string }>('enrollment_steps', { select: 'step_id,state', enrollment_id: `eq.${e.id}` }, { token: t }),
   ]);
   const st = new Map(states.rows.map((s) => [s.step_id, s.state]));

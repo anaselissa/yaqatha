@@ -119,3 +119,52 @@ test('مسجَّل: ضياء يوضّح أول خطوة مرة واحدة، وا
   assert.equal(await p.locator('.dy-tour').count(), 0);
   await c.close();
 });
+
+test('مهمة عملية: ضياء يسأل «هل أتممت المهمة؟»، و«ليس بعد» يبقيها، و«نعم» يسجّلها. وخطوة ثقيلة يشجّع فيها. وتواريخ المسار', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const sql = (q) => execFileSync('su', ['postgres', '-c', 'psql -d yaqatha_dev -At'], { input: q }).toString().trim();
+  const slug = 'dev-anger-7days';
+  sql(`update steps s set heavy = true from paths_current pc where s.version_id = pc.version_id and pc.slug = '${slug}' and s.position = 2`);
+  const c = await ctx();
+  await c.addInitScript(() => { localStorage.setItem('yq-dy-tour', 'seen'); localStorage.setItem('yq-dy-tip-step', '1'); localStorage.setItem('yq-dy-heavy-force', '1'); });
+  const email = `dy-task-${run}@y.test`;
+  await c.addCookies([{ name: 'mock_user', value: email, domain: 'localhost', path: '/' }]);
+  const p = await c.newPage();
+  // قبل البدء: متى ينتهي إن بدأ اليوم
+  await p.goto(`${BASE}/login?next=%2Fpaths%2F${slug}`);
+  await p.getByRole('button', { name: 'المتابعة عبر Google' }).click();
+  await p.waitForURL((u) => u.pathname === `/paths/${slug}`);
+  await p.getByText('إن بدأت اليوم، تنتهي متوقّعًا').waitFor();
+  await Promise.all([p.waitForNavigation(), p.getByRole('button', { name: 'ابدأ هذا المسار' }).click()]);
+  // بعد البدء: اليوم 1 من 7 والنهاية المتوقعة
+  const head = await p.locator('main').innerText();
+  assert.match(head, /اليوم 1 من 7/);
+  assert.match(head, /بدأت .* · تنتهي متوقّعًا /);
+  const enr = new URL(p.url()).pathname.split('/')[3];
+  const stepId = (pos) => sql(`select s.id from enrollments e join steps s on s.version_id = e.version_id where e.id = '${enr}' and s.position = ${pos}`);
+
+  // خطوة ثقيلة: ضياء يشجّع بجملة من «عبارات التشجيع»
+  await p.goto(`${BASE}/journey/paths/${enr}/steps/${stepId(2)}`);
+  const hv = p.locator('[data-dy-tip=heavy]');
+  await hv.waitFor();
+  assert.match(await hv.innerText(), /خذها على مهل/);
+
+  // مهمة عملية (تمرين)
+  await p.goto(`${BASE}/journey/paths/${enr}/steps/${stepId(3)}`);
+  await p.getByRole('button', { name: 'أنهيت، التالي' }).click();
+  const sheet = p.getByRole('dialog');
+  await sheet.getByText('هل أتممت المهمة؟').waitFor();
+  await sheet.getByRole('button', { name: 'ليس بعد' }).click();
+  await sheet.getByText('لا بأس، خذ وقتك.').waitFor();
+  await sheet.getByRole('button', { name: 'حسنًا' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  assert.equal(sql(`select state from enrollment_steps where enrollment_id = '${enr}' and step_id = '${stepId(3)}'`), 'in_progress', '«ليس بعد» تبقيها');
+  await p.getByRole('button', { name: 'أنهيت، التالي' }).click();
+  await Promise.all([p.waitForURL(/done=1/), sheet.getByRole('button', { name: 'نعم، أتممتها' }).click()]);
+  assert.equal(sql(`select state from enrollment_steps where enrollment_id = '${enr}' and step_id = '${stepId(3)}'`), 'completed');
+
+  // خطوة غير عملية (سؤال للتفكير): بلا سؤال
+  await p.goto(`${BASE}/journey/paths/${enr}/steps/${stepId(4)}`);
+  await Promise.all([p.waitForURL(/done=1/), p.getByRole('button', { name: 'أنهيت، التالي' }).click()]);
+  await c.close();
+});

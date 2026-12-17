@@ -833,5 +833,24 @@ select test.as_user(:'uc');
 select test.ok((select count(*) from public.path_version_pending) = 0 and not exists (select 1 from public.path_version_pending), 'users see no pending data');
 select test.throws($$select public.import_fill_version(gen_random_uuid(), null, '{}', 'x')$$, 'internal import helpers are not callable', 'permission denied');
 
+-- ---------- 29. ضياء في الخطوات: مهمة عملية وخطوة ثقيلة (الهجرة 21) ----------
+select test.as_user(:'edt');
+select test.ok((select bool_and(task is null and not heavy) from public.steps where version_id = :'iv2'), 'existing steps default to automatic task and not heavy');
+-- تعديلهما مسموح على الإصدار المنشور
+update public.steps set task = false, heavy = true where version_id = :'iv2' and title = 'طبّق';
+select test.ok((select task = false and heavy from public.steps where version_id = :'iv2' and title = 'طبّق'), 'flags editable on a published version');
+-- يُنسخان مع الإصدار الجديد
+select public.create_draft_version(:'ip') as iv3 \gset
+select test.ok((select task = false and heavy from public.steps where version_id = :'iv3' and title = 'طبّق'), 'new version copies the flags');
+-- ومن الملف
+select public.import_content(jsonb_set(jsonb_set(:'upd'::jsonb, '{path,steps,1,task}', 'true'), '{path,steps,2,heavy}', 'true'), false) as ures3 \gset
+select v.id as iv4 from public.path_versions v where v.path_id = :'ip' and v.status = 'draft' \gset
+select test.ok((select task from public.steps where version_id = :'iv4' and position = 2) and (select heavy from public.steps where version_id = :'iv4' and position = 3)
+               and (select task is null from public.steps where version_id = :'iv4' and position = 1), 'import reads task and heavy');
+select test.throws(format($$select public.import_content(%L::jsonb)$$, jsonb_set(:'upd'::jsonb, '{path,steps,0,task}', '"yes"')), 'task must be boolean', 'true أو false');
+select test.as_user(:'uc');
+update public.steps set heavy = false where version_id = :'iv2';
+select test.ok((select heavy from public.steps where version_id = :'iv2' and title = 'طبّق'), 'users cannot change flags');
+
 select 'ALL TESTS PASSED' as result;
 rollback;

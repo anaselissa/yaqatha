@@ -62,6 +62,7 @@ async function hydrateState() {
       markDone(s.done);
     }
     if (s.enrollmentId) {
+      document.querySelectorAll('[data-start-hint]').forEach((x) => x.remove());
       pathForms.forEach((f) => {
         const a = document.createElement('a');
         a.href = `/journey/paths/${s.enrollmentId}`;

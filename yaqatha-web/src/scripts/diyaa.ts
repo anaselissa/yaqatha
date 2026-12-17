@@ -31,16 +31,88 @@ function setupToggle() {
     a.addEventListener('click', () => { set(K.tour, null); set(K.off, null); delete document.documentElement.dataset.dy; }));
 }
 
-// ---------- تلميحات أول مرة ----------
+// ---------- تلميحات أول مرة، وتشجيع الخطوة الثقيلة ----------
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman' }).format(new Date());
 function setupTips() {
   if (!enabled() || automated()) return;
+  let shown = false;
   document.querySelectorAll<HTMLElement>('[data-dy-tip]').forEach((tip) => {
-    const key = K.tip + tip.dataset.dyTip;
-    if (get(key)) return;
+    const id = tip.dataset.dyTip!;
+    if (shown) return; // ضياء يقول شيئًا واحدًا في الشاشة
+    if (id === 'heavy') {
+      // أحيانًا فقط، ومرة في اليوم على الأكثر، حتى لا يصير مملًّا
+      const forced = get('yq-dy-test') === '1' && get('yq-dy-heavy-force') === '1';
+      if (!forced && (get(K.tip + 'heavy-day') === today() || Math.random() < 0.4)) return;
+      set(K.tip + 'heavy-day', today());
+    } else {
+      const key = K.tip + id;
+      if (get(key)) return;
+      set(key, '1'); // تظهر مرة واحدة حتى لو لم تُغلق
+    }
     tip.hidden = false;
-    set(key, '1'); // تظهر مرة واحدة حتى لو لم تُغلق
+    shown = true;
     tip.querySelector('[data-dy-close]')?.addEventListener('click', () => tip.remove());
   });
+}
+
+// ---------- «هل أتممت المهمة؟» قبل «أنهيت، التالي» في المهمة العملية ----------
+function setupConfirm() {
+  if (automated()) return;
+  document.querySelectorAll<HTMLFormElement>('form[data-dy-confirm]').forEach((form) => {
+    let ok = false;
+    form.addEventListener('submit', (ev) => {
+      if (ok) return;
+      ev.preventDefault();
+      openConfirm(form.dataset.dyConfirm ?? '', () => { ok = true; form.requestSubmit(); });
+    });
+  });
+}
+
+function openConfirm(title: string, yes: () => void) {
+  if (document.querySelector('.dy-sheet-wrap')) return;
+  const back = document.activeElement as HTMLElement | null;
+  const wrap = h('div', 'dy-sheet-wrap');
+  const sheet = h('div', 'dy-sheet');
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-labelledby', 'dy-q');
+  const row = h('div', 'dy-say');
+  const bub = h('div', 'dy-bub');
+  const q = h('p', 'dy-q', 'هل أتممت المهمة؟'); q.id = 'dy-q';
+  const sub = h('p', 'dy-sub', title);
+  bub.append(q, sub);
+  const m = h('span', 'dy'); m.style.setProperty('--dy-size', '84px'); m.innerHTML = DIYAA.think;
+  row.append(bub, m);
+  const yesB = h('button', 'btn btn-primary btn-block', 'نعم، أتممتها'); yesB.type = 'button';
+  const noB = h('button', 'btn btn-ghost btn-block', 'ليس بعد'); noB.type = 'button';
+  sheet.append(row, yesB, noB);
+  wrap.append(sheet);
+  document.body.append(wrap);
+  document.documentElement.classList.add('dy-lock');
+  const close = () => { wrap.remove(); document.documentElement.classList.remove('dy-lock'); document.removeEventListener('keydown', keys, true); back?.focus?.(); };
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...sheet.querySelectorAll<HTMLElement>('button')];
+    const i = f.indexOf(document.activeElement as HTMLElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  };
+  document.addEventListener('keydown', keys, true);
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+  yesB.onclick = () => { yesB.disabled = true; close(); yes(); };
+  noB.onclick = () => {
+    // «ليس بعد»: تبقى الخطوة «بدأتها»، وضياء يطمئنه
+    q.textContent = 'لا بأس، خذ وقتك.';
+    sub.textContent = 'حين تُتمّها ارجع واضغط «أنهيت، التالي».';
+    m.innerHTML = DIYAA.calm;
+    yesB.remove();
+    noB.textContent = 'حسنًا';
+    noB.className = 'btn btn-primary btn-block';
+    noB.onclick = close;
+    noB.focus();
+  };
+  yesB.focus();
 }
 
 // ---------- العرض الحيّ ----------
@@ -186,4 +258,5 @@ function setupTour() {
 
 setupToggle();
 setupTips();
+setupConfirm();
 setupTour();

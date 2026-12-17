@@ -13,7 +13,7 @@ export const PATH_STATUS: Record<string, string> = { draft: 'لم يُنشر', p
 
 export interface Version { id: string; version_no: number; status: string; title: string; description: string | null; purpose: string | null; duration_days: number | null; changelog: string | null; withdrawn_note: string | null; published_at: string | null; level?: string | null }
 export interface ExamQ { id: string; step_id: string; position: number; prompt: string; options: string[]; correct_index: number; explanation: string | null; material_id: string | null; source_question_id: string | null }
-export interface StepRow { id: string; position: number; type: string; title: string; instructions: string | null; step_materials: { material_id: string; materials: { id: string; title: string; status: string; type: string } | null }[] }
+export interface StepRow { id: string; position: number; type: string; title: string; instructions: string | null; task?: boolean | null; heavy?: boolean; step_materials: { material_id: string; materials: { id: string; title: string; status: string; type: string } | null }[] }
 
 // ---------- القراءة ----------
 export async function listAdminPaths(token: string) {
@@ -48,7 +48,9 @@ export async function getPathEditor(token: string, pathId: string) {
   // نسخة العمل: المسودة إن وُجدت، وإلا الإصدار المنشور، وإلا الأحدث
   const work = versions.find((v) => v.status === 'draft') ?? versions.find((v) => v.status === 'published') ?? versions[0] ?? null;
   const steps = work
-    ? (await rest<StepRow>('steps', { select: 'id,position,type,title,instructions,step_materials(material_id,materials(id,title,status,type))', version_id: `eq.${work.id}`, order: 'position' }, { token })).rows
+    ? (await rest<StepRow>('steps', { select: 'id,position,type,title,instructions,task,heavy,step_materials(material_id,materials(id,title,status,type))', version_id: `eq.${work.id}`, order: 'position' }, { token })
+        // task وheavy من الهجرة 21
+        .catch(() => rest<StepRow>('steps', { select: 'id,position,type,title,instructions,step_materials(material_id,materials(id,title,status,type))', version_id: `eq.${work.id}`, order: 'position' }, { token }))).rows
     : [];
   // الامتحان (الهجرة 15): أسئلته، وأسئلة «اختبر فهمك» من مواد الخطوات المتاحة للنسخ. قبل الهجرة: لا شيء.
   const exam = steps.find((st) => st.type === 'exam') ?? null;
@@ -191,7 +193,15 @@ export const PATH_HANDLERS: Record<string, Handler> = {
     const pathId = uuid(form, 'path_id'), stepId = uuid(form, 'step_id');
     const { isDraft } = await versionOfStep(token, stepId);
     const f = stepFields(form, [...STEP_TYPES, 'exam']);
-    await mutate('PATCH', 'steps', token, { params: { id: `eq.${stepId}` }, body: isDraft ? f : { title: f.title, instructions: f.instructions } });
+    // خيارات ضياء (الهجرة 21): تُرسل فقط إن ظهرت في النموذج، ومسموحة على المنشور أيضًا.
+    // «مهمة عملية» تُحفظ null إن طابقت التلقائي (التمرين نعم)، فيبقى التلقائي يعمل إن تغيّر النوع
+    const flags: Record<string, unknown> = {};
+    if (form.get('dy_flags') === '1' && f.type !== 'exam') {
+      const task = form.get('task') === '1';
+      flags.task = task === (f.type === 'exercise') ? null : task;
+      flags.heavy = form.get('heavy') === '1';
+    }
+    await mutate('PATCH', 'steps', token, { params: { id: `eq.${stepId}` }, body: { ...(isDraft ? f : { title: f.title, instructions: f.instructions }), ...flags } });
     await setStepMaterial(token, stepId, materialOf(form), isDraft);
     return { to: editor(pathId, `#s-${stepId}`), flash: 'حُفظت الخطوة' };
   },

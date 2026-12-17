@@ -5,7 +5,7 @@ import ErrorState from '../../../components/ErrorState.astro';
 import BackBtn from '../../../components/BackBtn.astro';
 import LevelPill from '../../../components/LevelPill.astro';
 import { getPath, resolveRedirect } from '../../../lib/data';
-import { STEP_TYPE, durationLabel, formatDate } from '../../../lib/labels';
+import { STEP_TYPE, durationLabel, formatDate, pathDates } from '../../../lib/labels';
 import { FEATURES } from '../../../config';
 import { load } from '../../../lib/page';
 
@@ -29,6 +29,8 @@ const ICON: Record<string, string> = {
   watch: 'M8 6v12l10-6z', read: 'M5 4h10l4 4v12H5zM14 4v4h5', guidance: 'M12 3l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z',
   exercise: 'M5 12l4 4 10-10', reflection: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 8v4l3 2', review: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
 };
+// للمسار الذي مدته أكثر من يوم: متى ينتهي إن بدأ اليوم (يُخفى لمن بدأه)
+const endIfToday = path ? pathDates(new Date(), path.duration_days)?.end ?? null : null;
 ---
 <Base title={path?.title} description={path?.description ?? path?.purpose ?? undefined} jsonLd={ld}>
   {!data || !path || !('steps' in data) ? <ErrorState /> : (
@@ -40,6 +42,12 @@ const ICON: Record<string, string> = {
         <span>{durationLabel(path.duration_days)}</span>
         <span>{steps.length} خطوات</span>
       </p>
+      {endIfToday && (
+        <p class="date-hint" data-start-hint>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>
+          <span>إن بدأت اليوم، تنتهي متوقّعًا <b>{endIfToday}</b></span>
+        </p>
+      )}
       {path.description && <p class="step-text">{path.description}</p>}
       {path.purpose && <p class="card-quiet"><strong>الغرض:</strong> {path.purpose}</p>}
       {data.nextLevel && (
